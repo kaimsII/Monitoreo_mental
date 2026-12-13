@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telemetría de Misión: Protocolo de Aislamiento Controlado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg-base: #070a0f;
+      --bg-surface: #0d121a;
+      --bg-elevated: #121924;
+      --bg-input: #0a0e14;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #e6edf3;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.14);
+
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.12);
+      --green-border: rgba(16, 185, 129, 0.35);
+
+      --yellow: #f59e0b;
+      --yellow-bg: rgba(245, 158, 11, 0.12);
+      --yellow-border: rgba(245, 158, 11, 0.38);
+
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --red-border: rgba(239, 68, 68, 0.45);
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+      --radius: 6px;
+      --radius-lg: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* Top Command Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 10, 15, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      flex-shrink: 0;
+    }
+
+    .brand-indicator.yellow {
+      background: var(--yellow);
+      box-shadow: 0 0 10px var(--yellow);
+    }
+
+    .brand-indicator.red {
+      background: var(--red);
+      box-shadow: 0 0 12px var(--red);
+      animation: pulse-red 1.6s infinite;
+    }
+
+    @keyframes pulse-red {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.18); }
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+
+    .status-pill.green {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .status-pill.yellow {
+      color: var(--yellow);
+      background: var(--yellow-bg);
+      border-color: var(--yellow-border);
+    }
+
+    .status-pill.red {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #1a2434;
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #04101a;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: #7dd3fc;
+      border-color: #7dd3fc;
+      color: #04101a;
+    }
+
+    .btn-success {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    .btn-success:hover {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--green);
+      color: #6ee7b7;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+
+    .btn-danger-ghost:hover {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Protocol Alert Banner */
+    .protocol-banner {
+      display: none;
+      padding: 14px 16px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .protocol-banner.visible {
+      display: flex;
+    }
+
+    .protocol-banner.red {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .protocol-banner.yellow {
+      background: var(--yellow-bg);
+      border-color: var(--yellow-border);
+    }
+
+    .protocol-banner-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .protocol-banner.red .protocol-banner-tag {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .protocol-banner.yellow .protocol-banner-tag {
+      background: var(--yellow);
+      color: #090c10;
+    }
+
+    .protocol-banner-body h3 {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .protocol-banner.red .protocol-banner-body h3 { color: #fca5a5; }
+    .protocol-banner.yellow .protocol-banner-body h3 { color: #fcd34d; }
+
+    .protocol-banner-body p {
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    /* Navigation Tabs */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: var(--bg-surface);
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .tab-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .tab-btn.active {
+      background: var(--bg-elevated);
+      border-color: var(--accent);
+      color: var(--text-primary);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.2);
+    }
+
+    .tab-code {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .tab-btn.active .tab-code {
+      color: var(--accent);
+    }
+
+    .tab-label {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Panels */
+    .panel {
+      display: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+    }
+
+    .panel-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .field-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .field-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    input[type="date"],
+    input[type="week"],
+    input[type="month"],
+    input[type="number"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"],
+    textarea {
+      font-family: var(--font-sans);
+      font-size: 13px;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* Color scheme for native date/week/month pickers */
+    input[type="date"],
+    input[type="week"],
+    input[type="month"] {
+      color-scheme: dark;
+    }
+
+    /* Scale Buttons 1-5 */
+    .scale-group {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .scale-btn {
+      padding: 9px 0;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .scale-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-primary);
+    }
+
+    .scale-btn.selected.green {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .scale-btn.selected.yellow {
+      background: var(--yellow-bg);
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+
+    .scale-btn.selected.red {
+      background: var(--red-bg);
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* Checklist */
+    .checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-input);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .check-item:hover {
+      border-color: var(--accent);
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--green);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .check-item.checked {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+    }
+
+    .check-item span {
+      font-size: 13px;
+      color: var(--text-primary);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      background: var(--bg-input);
+    }
+
+    .badge.green {
+      color: var(--green);
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .badge.yellow {
+      color: var(--yellow);
+      background: var(--yellow-bg);
+      border-color: var(--yellow-border);
+    }
+
+    .badge.red {
+      color: var(--red);
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .form-footer {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .preview-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Dashboard / Diagnostics */
+    .diag-hero {
+      display: grid;
+      grid-template-columns: 1.2fr 2fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .diag-status-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .diag-status-card.green { border-color: var(--green-border); }
+    .diag-status-card.yellow { border-color: var(--yellow-border); }
+    .diag-status-card.red { border-color: var(--red-border); }
+
+    .diag-big-state {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .diag-big-state.green { color: var(--green); }
+    .diag-big-state.yellow { color: var(--yellow); }
+    .diag-big-state.red { color: var(--red); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .kpi-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .kpi-value-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .kpi-unit {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .chart-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+
+    .chart-card h4 {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+      width: 100%;
+    }
+
+    /* Tabular Log Section (Always Visible) */
+    .log-section {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .log-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-elevated);
+    }
+
+    .log-title-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .log-title {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .subtabs {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .subtab-btn {
+      padding: 5px 10px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .subtab-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .subtab-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .log-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 10px 12px;
+      background: #0a0f17;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.65);
+      color: var(--text-primary);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody td.note-cell {
+      font-family: var(--font-sans);
+      white-space: normal;
+      min-width: 160px;
+      max-width: 320px;
+      color: var(--text-secondary);
+    }
+
+    tbody tr:hover {
+      background: rgba(56, 189, 248, 0.04);
+    }
+
+    .empty-row td {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+    }
+
+    .yn-yes {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .yn-no {
+      color: var(--text-muted);
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 420px;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.success { border-color: var(--green); }
+    .toast.error { border-color: var(--red); }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .meta-footer {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 8px 0 20px;
+    }
+
+    @media (max-width: 860px) {
+      .tabs-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .diag-hero {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .container {
+        padding: 12px;
+      }
+      .topbar-inner {
+        padding: 10px 12px;
+      }
+      .tabs-bar {
+        grid-template-columns: 1fr;
+      }
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span id="global-dot" class="brand-indicator"></span>
+        <div>
+          <div class="brand-title">Telemetría de Misión // Aislamiento Controlado</div>
+          <div class="brand-sub">ALMACENAMIENTO 100% LOCAL · SIN TELEMETRÍA EXTERNA</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="global-status-pill" class="status-pill green">🟢 Óptimo</span>
+        <button type="button" class="btn" id="btn-export-json" title="Descargar respaldo completo en formato JSON">
+          ↓ Exportar JSON
+        </button>
+        <button type="button" class="btn" id="btn-import-json" title="Restaurar respaldo desde archivo JSON">
+          ↑ Importar JSON
+        </button>
+        <input type="file" id="import-file-input" class="hidden-input" accept="application/json,.json" />
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Automatic Protocol Alert Banner -->
+    <section id="protocol-banner" class="protocol-banner" role="alert" aria-live="polite">
+      <span id="protocol-banner-tag" class="protocol-banner-tag">ALERTA</span>
+      <div class="protocol-banner-body">
+        <h3 id="protocol-banner-title"></h3>
+        <p id="protocol-banner-desc"></p>
+      </div>
+    </section>
+
+    <!-- 4 Main Navigation Tabs -->
+    <nav class="tabs-bar" role="tablist" aria-label="Módulos de Telemetría">
+      <button type="button" class="tab-btn active" data-tab="daily" role="tab" aria-selected="true">
+        <span class="tab-code">MOD-01 · 1 MIN</span>
+        <span class="tab-label">Registro Diario</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="weekly" role="tab" aria-selected="false">
+        <span class="tab-code">MOD-02 · DOMINGO</span>
+        <span class="tab-label">Registro Semanal</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="monthly" role="tab" aria-selected="false">
+        <span class="tab-code">MOD-03 · REVISIÓN</span>
+        <span class="tab-label">Registro Mensual</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="dashboard" role="tab" aria-selected="false">
+        <span class="tab-code">MOD-04 · TELEMETRÍA</span>
+        <span class="tab-label">Diagnóstico y Semáforo</span>
+      </button>
+    </nav>
+
+    <!-- MODULE 1: DAILY -->
+    <section id="panel-daily" class="panel active" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Registro Diario (1 minuto al despertar)</h2>
+          <p class="panel-desc">Monitoreo basal de sueño, reactividad matutina y contramedidas ejecutadas el día anterior.</p>
+        </div>
+        <span id="daily-exists-badge" class="badge" style="display:none;">ACTUALIZARÁ REGISTRO EXISTENTE</span>
+      </div>
+
+      <form id="form-daily" autocomplete="off">
+        <div class="form-grid">
+          <div class="field">
+            <div class="field-header">
+              <label for="d-date">Fecha de registro</label>
+              <span class="field-hint">YYYY-MM-DD</span>
+            </div>
+            <input type="date" id="d-date" required />
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="d-latency">Latencia de sueño (min)</label>
+              <span id="badge-d-latency" class="badge">—</span>
+            </div>
+            <input type="number" id="d-latency" min="0" max="600" step="1" placeholder="Ej. 15" required />
+            <span class="field-hint">&lt;20 Verde · 20–45 Amarillo · &gt;45 Rojo</span>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="d-awakenings">Despertares nocturnos</label>
+              <span id="badge-d-awakenings" class="badge">—</span>
+            </div>
+            <input type="number" id="d-awakenings" min="0" max="50" step="1" placeholder="Ej. 1" required />
+            <span class="field-hint">0–1 Verde · 2 Amarillo · ≥3 Rojo</span>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label>Reactividad / Irritabilidad matutina (1–5)</label>
+              <span id="badge-d-reactivity" class="badge">—</span>
+            </div>
+            <div class="scale-group" data-scale="d-reactivity" data-polarity="lower-better">
+              <button type="button" class="scale-btn" data-val="1">1</button>
+              <button type="button" class="scale-btn" data-val="2">2</button>
+              <button type="button" class="scale-btn" data-val="3">3</button>
+              <button type="button" class="scale-btn" data-val="4">4</button>
+              <button type="button" class="scale-btn" data-val="5">5</button>
+            </div>
+            <input type="hidden" id="d-reactivity" required />
+            <span class="field-hint">1–2 Verde · 3 Amarillo · 4–5 Rojo</span>
+          </div>
+
+          <div class="field full-width">
+            <div class="field-header">
+              <label>Checklist de contramedidas del día anterior</label>
+              <span id="badge-d-cm" class="badge">0 / 3 CUMPLIDAS</span>
+            </div>
+            <div class="checklist">
+              <label class="check-item" for="d-cm-walk">
+                <input type="checkbox" id="d-cm-walk" />
+                <span>Caminata nocturna de 1 hora sin pantallas</span>
+              </label>
+              <label class="check-item" for="d-cm-topic">
+                <input type="checkbox" id="d-cm-topic" />
+                <span>1 tema no laboral conversado en el trabajo</span>
+              </label>
+              <label class="check-item" for="d-cm-reading">
+                <input type="checkbox" id="d-cm-reading" />
+                <span>Salida de lectura (Mié / Vie / Dom)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field full-width">
+            <div class="field-header">
+              <label for="d-note">Nota breve (opcional)</label>
+              <span id="d-note-count" class="field-hint">0 / 140</span>
+            </div>
+            <input type="text" id="d-note" maxlength="140" placeholder="Observación puntual de sueño, energía o contexto..." />
+          </div>
+        </div>
+
+        <div class="form-footer">
+          <div class="preview-status">
+            <span>Estado calculado del registro:</span>
+            <span id="daily-preview-badge" class="badge">PENDIENTE</span>
+          </div>
+          <button type="submit" class="btn btn-primary">Guardar Registro Diario</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- MODULE 2: WEEKLY -->
+    <section id="panel-weekly" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Registro Semanal (Domingo por la noche)</h2>
+          <p class="panel-desc">Calibración de fricción social, resonancia emocional y desgaste post-interacción.</p>
+        </div>
+        <span id="weekly-exists-badge" class="badge" style="display:none;">ACTUALIZARÁ REGISTRO EXISTENTE</span>
+      </div>
+
+      <form id="form-weekly" autocomplete="off">
+        <div class="form-grid">
+          <div class="field">
+            <div class="field-header">
+              <label for="w-week">Semana ISO</label>
+              <span class="field-hint">YYYY-Www</span>
+            </div>
+            <input type="week" id="w-week" required />
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="w-recovery">Recuperación post-reunión (min)</label>
+              <span id="badge-w-recovery" class="badge">—</span>
+            </div>
+            <input type="number" id="w-recovery" min="0" max="600" step="1" placeholder="Ej. 15" required />
+            <span class="field-hint">≤15 Verde · 16–30 Amarillo · &gt;30 Rojo</span>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label>Satisfacción / Resonancia (1–5)</label>
+              <span id="badge-w-satisfaction" class="badge">—</span>
+            </div>
+            <div class="scale-group" data-scale="w-satisfaction" data-polarity="higher-better">
+              <button type="button" class="scale-btn" data-val="1">1</button>
+              <button type="button" class="scale-btn" data-val="2">2</button>
+              <button type="button" class="scale-btn" data-val="3">3</button>
+              <button type="button" class="scale-btn" data-val="4">4</button>
+              <button type="button" class="scale-btn" data-val="5">5</button>
+            </div>
+            <input type="hidden" id="w-satisfaction" required />
+            <span class="field-hint">4–5 Verde · 3 Amarillo · 1–2 Rojo</span>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label for="w-threat">Sesgo de amenaza / desconfianza social (conteo)</label>
+              <span id="badge-w-threat" class="badge">—</span>
+            </div>
+            <input type="number" id="w-threat" min="0" max="100" step="1" placeholder="Ej. 0" required />
+            <span class="field-hint">0–1 Verde · 2–3 Amarillo · &gt;3 Rojo</span>
+          </div>
+
+          <div class="field full-width">
+            <div class="field-header">
+              <label for="w-note">Nota semanal breve (opcional)</label>
+              <span id="w-note-count" class="field-hint">0 / 140</span>
+            </div>
+            <input type="text" id="w-note" maxlength="140" placeholder="Contexto de reuniones, eventos sociales o ajustes..." />
+          </div>
+        </div>
+
+        <div class="form-footer">
+          <div class="preview-status">
+            <span>Estado calculado de la semana:</span>
+            <span id="weekly-preview-badge" class="badge">PENDIENTE</span>
+          </div>
+          <button type="submit" class="btn btn-primary">Guardar Registro Semanal</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- MODULE 3: MONTHLY -->
+    <section id="panel-monthly" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Registro Mensual (Revisión de sistema)</h2>
+          <p class="panel-desc">Pruebas funcionales de flexibilidad cognitiva y articulación verbal de alta complejidad.</p>
+        </div>
+        <span id="monthly-exists-badge" class="badge" style="display:none;">ACTUALIZARÁ REGISTRO EXISTENTE</span>
+      </div>
+
+      <form id="form-monthly" autocomplete="off">
+        <div class="form-grid">
+          <div class="field">
+            <div class="field-header">
+              <label for="m-month">Mes de revisión</label>
+              <span class="field-hint">YYYY-MM</span>
+            </div>
+            <input type="month" id="m-month" required />
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label>Flexibilidad cognitiva ante imprevistos (1–5)</label>
+              <span id="badge-m-flexibility" class="badge">—</span>
+            </div>
+            <div class="scale-group" data-scale="m-flexibility" data-polarity="higher-better">
+              <button type="button" class="scale-btn" data-val="1">1</button>
+              <button type="button" class="scale-btn" data-val="2">2</button>
+              <button type="button" class="scale-btn" data-val="3">3</button>
+              <button type="button" class="scale-btn" data-val="4">4</button>
+              <button type="button" class="scale-btn" data-val="5">5</button>
+            </div>
+            <input type="hidden" id="m-flexibility" required />
+            <span class="field-hint">4–5 Verde · 3 Amarillo · 1–2 Rojo</span>
+          </div>
+
+          <div class="field">
+            <div class="field-header">
+              <label>Fluidez verbal — Nota de voz 3 min (1–5)</label>
+              <span id="badge-m-fluency" class="badge">—</span>
+            </div>
+            <div class="scale-group" data-scale="m-fluency" data-polarity="higher-better">
+              <button type="button" class="scale-btn" data-val="1">1</button>
+              <button type="button" class="scale-btn" data-val="2">2</button>
+              <button type="button" class="scale-btn" data-val="3">3</button>
+              <button type="button" class="scale-btn" data-val="4">4</button>
+              <button type="button" class="scale-btn" data-val="5">5</button>
+            </div>
+            <input type="hidden" id="m-fluency" required />
+            <span class="field-hint">4–5 Verde · 3 Amarillo · 1–2 Rojo</span>
+          </div>
+
+          <div class="field full-width">
+            <div class="field-header">
+              <label for="m-note">Nota de revisión mensual (opcional)</label>
+              <span id="m-note-count" class="field-hint">0 / 140</span>
+            </div>
+            <input type="text" id="m-note" maxlength="140" placeholder="Tema explicado en la nota de voz o imprevisto evaluado..." />
+          </div>
+        </div>
+
+        <div class="form-footer">
+          <div class="preview-status">
+            <span>Estado calculado del mes:</span>
+            <span id="monthly-preview-badge" class="badge">PENDIENTE</span>
+          </div>
+          <button type="submit" class="btn btn-primary">Guardar Registro Mensual</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- MODULE 4: DIAGNOSTICS & CHARTS -->
+    <section id="panel-dashboard" class="panel" role="tabpanel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Panel de Diagnóstico y Semáforo de Estado</h2>
+          <p class="panel-desc">Cruce automático de telemetría reciente, reglas de protocolo y tendencias de los últimos 30 días.</p>
+        </div>
+        <span id="diag-last-sync" class="badge">SIN DATOS</span>
+      </div>
+
+      <div class="diag-hero">
+        <div id="diag-status-card" class="diag-status-card green">
+          <div>
+            <div class="field-hint" style="margin-bottom:6px;">ESTADO INTEGRADO DE MISIÓN</div>
+            <div id="diag-big-state" class="diag-big-state green">🟢 ÓPTIMO</div>
+          </div>
+          <p id="diag-summary-text" style="font-size:13px; color:var(--text-secondary);">
+            Aún no hay registros suficientes. Ingresa tu primer registro diario para inicializar la telemetría.
+          </p>
+          <div id="diag-protocol-box" class="field-hint" style="padding-top:8px; border-top:1px solid var(--border);">
+            Protocolo activo: Nominal (mantenimiento estándar).
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="diag-kpi-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h4>Evolución Diaria — Últimos 30 Días (Sueño y Reactividad)</h4>
+          <div class="chart-wrap">
+            <canvas id="chart-daily"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h4>Contramedidas Diarias (0–3) y Recuperación Semanal</h4>
+          <div class="chart-wrap">
+            <canvas id="chart-cm"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ALWAYS-VISIBLE TABULAR LOG & EXCEL EXPORT -->
+    <section class="log-section" aria-label="Bitácora Tabular de Avance">
+      <div class="log-header">
+        <div class="log-title-group">
+          <h2 class="log-title">Bitácora Tabular de Avance</h2>
+          <div class="subtabs" role="tablist" aria-label="Tipo de bitácora">
+            <button type="button" class="subtab-btn active" data-log="daily">Diario (<span id="count-daily">0</span>)</button>
+            <button type="button" class="subtab-btn" data-log="weekly">Semanal (<span id="count-weekly">0</span>)</button>
+            <button type="button" class="subtab-btn" data-log="monthly">Mensual (<span id="count-monthly">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="log-actions">
+          <button type="button" class="btn btn-success" id="btn-copy-excel">
+            ⧉ Copiar Tabla para Excel
+          </button>
+          <button type="button" class="btn" id="btn-download-csv">
+            ↓ Descargar CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="table-scroll">
+        <table id="log-table">
+          <thead id="log-thead"></thead>
+          <tbody id="log-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="meta-footer">
+      TELEMETRÍA DE MISIÓN · PROTOCOLO DE AISLAMIENTO CONTROLADO · DATOS ALMACENADOS EXCLUSIVAMENTE EN LOCALSTORAGE
+    </footer>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'mission_telemetry_isolation_v1';
+
+      // State
+      let store = {
+        daily: [],   // { id, date, latency, awakenings, reactivity, cmWalk, cmTopic, cmReading, note, status }
+        weekly: [],  // { id, week, recovery, satisfaction, threat, note, status }
+        monthly: []  // { id, month, flexibility, fluency, note, status }
+      };
+
+      let activeTab = 'daily';
+      let activeLogType = 'daily';
+      let chartDaily = null;
+      let chartCm = null;
+      let toastTimer = null;
+
+      // ---------- Date & ISO Week Helpers ----------
+      function getLocalDateStr(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function getLocalMonthStr(d = new Date()) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        return `${y}-${m}`;
+      }
+
+      function getISOWeekStr(dateObj = new Date()) {
+        const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+      }
+
+      function dateStrToISOWeek(dateStr) {
+        if (!dateStr) return '';
+        const parts = dateStr.split('-').map(Number);
+        if (parts.length !== 3) return '';
+        return getISOWeekStr(new Date(parts[0], parts[1] - 1, parts[2]));
+      }
+
+      function prevISOWeek(weekStr) {
+        // Parse YYYY-Www -> return previous ISO week string
+        const m = /^(\d{4})-W(\d{2})$/.exec(weekStr || '');
+        if (!m) return '';
+        const year = Number(m[1]);
+        const week = Number(m[2]);
+        // Thursday of that ISO week
+        const jan4 = new Date(Date.UTC(year, 0, 4));
+        const jan4Day = jan4.getUTCDay() || 7;
+        const thursday = new Date(jan4);
+        thursday.setUTCDate(jan4.getUTCDate() - (jan4Day - 4) + (week - 1) * 7);
+        thursday.setUTCDate(thursday.getUTCDate() - 7);
+        return getISOWeekStr(new Date(thursday.getUTCFullYear(), thursday.getUTCMonth(), thursday.getUTCDate()));
+      }
+
+      // ---------- Semaphore Rules ----------
+      const SEV_RANK = { green: 0, yellow: 1, red: 2 };
+
+      function evalLatency(v) {
+        if (v === '' || v === null || isNaN(v)) return null;
+        if (v < 20) return 'green';
+        if (v <= 45) return 'yellow';
+        return 'red';
+      }
+
+      function evalAwakenings(v) {
+        if (v === '' || v === null || isNaN(v)) return null;
+        if (v <= 1) return 'green';
+        if (v === 2) return 'yellow';
+        return 'red';
+      }
+
+      function evalReactivity(v) {
+        if (!v || isNaN(v)) return null;
+        if (v <= 2) return 'green';
+        if (v === 3) return 'yellow';
+        return 'red';
+      }
+
+      function evalRecovery(v) {
+        if (v === '' || v === null || isNaN(v)) return null;
+        if (v <= 15) return 'green';
+        if (v <= 30) return 'yellow';
+        return 'red';
+      }
+
+      function evalPositiveScale(v) {
+        if (!v || isNaN(v)) return null;
+        if (v >= 4) return 'green';
+        if (v === 3) return 'yellow';
+        return 'red';
+      }
+
+      function evalThreat(v) {
+        if (v === '' || v === null || isNaN(v)) return null;
+        if (v <= 1) return 'green';
+        if (v <= 3) return 'yellow';
+        return 'red';
+      }
+
+      function worstStatus(list) {
+        let worst = 'green';
+        for (const s of list) {
+          if (s && SEV_RANK[s] > SEV_RANK[worst]) worst = s;
+        }
+        return worst;
+      }
+
+      function statusLabel(s) {
+        if (s === 'red') return 'Rojo';
+        if (s === 'yellow') return 'Amarillo';
+        return 'Verde';
+      }
+
+      function statusEmojiLabel(s) {
+        if (s === 'red') return '🔴 Riesgo de Problema';
+        if (s === 'yellow') return '🟡 Zona de Alerta';
+        return '🟢 Óptimo';
+      }
+
+      function computeDailyStatus(rec) {
+        return worstStatus([
+          evalLatency(rec.latency),
+          evalAwakenings(rec.awakenings),
+          evalReactivity(rec.reactivity)
+        ]);
+      }
+
+      function computeWeeklyStatus(rec) {
+        return worstStatus([
+          evalRecovery(rec.recovery),
+          evalPositiveScale(rec.satisfaction),
+          evalThreat(rec.threat)
+        ]);
+      }
+
+      function computeMonthlyStatus(rec) {
+        return worstStatus([
+          evalPositiveScale(rec.flexibility),
+          evalPositiveScale(rec.fluency)
+        ]);
+      }
+
+      // ---------- Storage ----------
+      function loadStore() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            store.daily = Array.isArray(parsed.daily) ? parsed.daily : [];
+            store.weekly = Array.isArray(parsed.weekly) ? parsed.weekly : [];
+            store.monthly = Array.isArray(parsed.monthly) ? parsed.monthly : [];
+          }
+        } catch (err) {
+          console.error('Error cargando localStorage:', err);
+        }
+      }
+
+      function saveStore() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        } catch (err) {
+          showToast('Error al guardar en localStorage (espacio insuficiente o bloqueado).', 'error');
+        }
+      }
+
+      function sortStore() {
+        store.daily.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        store.weekly.sort((a, b) => (b.week || '').localeCompare(a.week || ''));
+        store.monthly.sort((a, b) => (b.month || '').localeCompare(a.month || ''));
+      }
+
+      // ---------- Toast ----------
+      function showToast(msg, type = 'success') {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = `toast show ${type}`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('show');
+        }, 3200);
+      }
+
+      // ---------- Badge Updater ----------
+      function setBadge(el, status, customText) {
+        if (!el) return;
+        el.className = 'badge' + (status ? ' ' + status : '');
+        el.textContent = customText || (status ? statusLabel(status) : '—');
+      }
+
+      // ---------- Scale Controls (1-5) ----------
+      function initScaleGroups() {
+        document.querySelectorAll('.scale-group').forEach(group => {
+          const inputId = group.dataset.scale;
+          const polarity = group.dataset.polarity;
+          const hidden = document.getElementById(inputId);
+
+          group.querySelectorAll('.scale-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const val = Number(btn.dataset.val);
+              hidden.value = String(val);
+              const st = polarity === 'lower-better' ? evalReactivity(val) : evalPositiveScale(val);
+
+              group.querySelectorAll('.scale-btn').forEach(b => {
+                b.classList.remove('selected', 'green', 'yellow', 'red');
+              });
+              btn.classList.add('selected', st);
+              updateFormPreviews();
+            });
+          });
+        });
+      }
+
+      function setScaleValue(inputId, val) {
+        const group = document.querySelector(`.scale-group[data-scale="${inputId}"]`);
+        const hidden = document.getElementById(inputId);
+        if (!group || !hidden) return;
+        const polarity = group.dataset.polarity;
+        group.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('selected', 'green', 'yellow', 'red'));
+
+        if (val === '' || val === null || val === undefined) {
+          hidden.value = '';
+          return;
+        }
+        const num = Number(val);
+        hidden.value = String(num);
+        const st = polarity === 'lower-better' ? evalReactivity(num) : evalPositiveScale(num);
+        const btn = group.querySelector(`.scale-btn[data-val="${num}"]`);
+        if (btn) btn.classList.add('selected', st);
+      }
+
+      // ---------- Live Form Previews ----------
+      function updateFormPreviews() {
+        // Daily
+        const latVal = document.getElementById('d-latency').value;
+        const awkVal = document.getElementById('d-awakenings').value;
+        const reaVal = document.getElementById('d-reactivity').value;
+
+        const sLat = latVal !== '' ? evalLatency(Number(latVal)) : null;
+        const sAwk = awkVal !== '' ? evalAwakenings(Number(awkVal)) : null;
+        const sRea = reaVal !== '' ? evalReactivity(Number(reaVal)) : null;
+
+        setBadge(document.getElementById('badge-d-latency'), sLat);
+        setBadge(document.getElementById('badge-d-awakenings'), sAwk);
+        setBadge(document.getElementById('badge-d-reactivity'), sRea);
+
+        const cmCount =
+          (document.getElementById('d-cm-walk').checked ? 1 : 0) +
+          (document.getElementById('d-cm-topic').checked ? 1 : 0) +
+          (document.getElementById('d-cm-reading').checked ? 1 : 0);
+        const cmBadge = document.getElementById('badge-d-cm');
+        setBadge(cmBadge, cmCount >= 2 ? 'green' : (cmCount === 1 ? 'yellow' : null), `${cmCount} / 3 CUMPLIDAS`);
+
+        ['d-cm-walk', 'd-cm-topic', 'd-cm-reading'].forEach(id => {
+          const cb = document.getElementById(id);
+          cb.closest('.check-item').classList.toggle('checked', cb.checked);
+        });
+
+        const dPreview = document.getElementById('daily-preview-badge');
+        if (sLat && sAwk && sRea) {
+          const w = worstStatus([sLat, sAwk, sRea]);
+          setBadge(dPreview, w, statusLabel(w));
+        } else {
+          setBadge(dPreview, null, 'PENDIENTE');
+        }
+
+        // Weekly
+        const recVal = document.getElementById('w-recovery').value;
+        const satVal = document.getElementById('w-satisfaction').value;
+        const thrVal = document.getElementById('w-threat').value;
+
+        const sRec = recVal !== '' ? evalRecovery(Number(recVal)) : null;
+        const sSat = satVal !== '' ? evalPositiveScale(Number(satVal)) : null;
+        const sThr = thrVal !== '' ? evalThreat(Number(thrVal)) : null;
+
+        setBadge(document.getElementById('badge-w-recovery'), sRec);
+        setBadge(document.getElementById('badge-w-satisfaction'), sSat);
+        setBadge(document.getElementById('badge-w-threat'), sThr);
+
+        const wPreview = document.getElementById('weekly-preview-badge');
+        if (sRec && sSat && sThr) {
+          const w = worstStatus([sRec, sSat, sThr]);
+          setBadge(wPreview, w, statusLabel(w));
+        } else {
+          setBadge(wPreview, null, 'PENDIENTE');
+        }
+
+        // Monthly
+        const flexVal = document.getElementById('m-flexibility').value;
+        const fluVal = document.getElementById('m-fluency').value;
+
+        const sFlex = flexVal !== '' ? evalPositiveScale(Number(flexVal)) : null;
+        const sFlu = fluVal !== '' ? evalPositiveScale(Number(fluVal)) : null;
+
+        setBadge(document.getElementById('badge-m-flexibility'), sFlex);
+        setBadge(document.getElementById('badge-m-fluency'), sFlu);
+
+        const mPreview = document.getElementById('monthly-preview-badge');
+        if (sFlex && sFlu) {
+          const w = worstStatus([sFlex, sFlu]);
+          setBadge(mPreview, w, statusLabel(w));
+        } else {
+          setBadge(mPreview, null, 'PENDIENTE');
+        }
+
+        checkExistingPeriodBadges();
+      }
+
+      function checkExistingPeriodBadges() {
+        const dDate = document.getElementById('d-date').value;
+        const dExists = store.daily.some(r => r.date === dDate);
+        document.getElementById('daily-exists-badge').style.display = dExists ? 'inline-flex' : 'none';
+
+        const wWeek = document.getElementById('w-week').value;
+        const wExists = store.weekly.some(r => r.week === wWeek);
+        document.getElementById('weekly-exists-badge').style.display = wExists ? 'inline-flex' : 'none';
+
+        const mMonth = document.getElementById('m-month').value;
+        const mExists = store.monthly.some(r => r.month === mMonth);
+        document.getElementById('monthly-exists-badge').style.display = mExists ? 'inline-flex' : 'none';
+      }
+
+      // ---------- Diagnostic & Protocol Engine ----------
+      function evaluateDiagnostics() {
+        sortStore();
+        const latestDaily = store.daily[0] || null;
+        const latestWeekly = store.weekly[0] || null;
+        const latestMonthly = store.monthly[0] || null;
+
+        const activeIndicators = [];
+
+        if (latestDaily) {
+          activeIndicators.push(
+            { name: 'Latencia de sueño', status: evalLatency(latestDaily.latency), value: `${latestDaily.latency} min`, scope: 'Diario' },
+            { name: 'Despertares nocturnos', status: evalAwakenings(latestDaily.awakenings), value: `${latestDaily.awakenings}`, scope: 'Diario' },
+            { name: 'Reactividad matutina', status: evalReactivity(latestDaily.reactivity), value: `${latestDaily.reactivity}/5`, scope: 'Diario' }
+          );
+        }
+        if (latestWeekly) {
+          activeIndicators.push(
+            { name: 'Recup. post-reunión', status: evalRecovery(latestWeekly.recovery), value: `${latestWeekly.recovery} min`, scope: 'Semanal' },
+            { name: 'Satisfacción / resonancia', status: evalPositiveScale(latestWeekly.satisfaction), value: `${latestWeekly.satisfaction}/5`, scope: 'Semanal' },
+            { name: 'Sesgo de amenaza', status: evalThreat(latestWeekly.threat), value: `${latestWeekly.threat}`, scope: 'Semanal' }
+          );
+        }
+        if (latestMonthly) {
+          activeIndicators.push(
+            { name: 'Flexibilidad cognitiva', status: evalPositiveScale(latestMonthly.flexibility), value: `${latestMonthly.flexibility}/5`, scope: 'Mensual' },
+            { name: 'Fluidez verbal', status: evalPositiveScale(latestMonthly.fluency), value: `${latestMonthly.fluency}/5`, scope: 'Mensual' }
+          );
+        }
+
+        const redIndicators = activeIndicators.filter(i => i.status === 'red');
+        const yellowIndicators = activeIndicators.filter(i => i.status === 'yellow');
+
+        // Check 2 consecutive weeks with >= 2 yellow indicators
+        // Build per-ISO-week indicator evaluation combining weekly record + average of daily records in that week
+        const weekSet = new Set();
+        store.weekly.forEach(w => w.week && weekSet.add(w.week));
+        store.daily.forEach(d => {
+          const wk = dateStrToISOWeek(d.date);
+          if (wk) weekSet.add(wk);
+        });
+        const sortedWeeks = Array.from(weekSet).sort((a, b) => b.localeCompare(a));
+
+        function yellowIndicatorsForWeek(wk) {
+          const yellows = [];
+          const wRec = store.weekly.find(r => r.week === wk);
+          if (wRec) {
+            if (evalRecovery(wRec.recovery) === 'yellow') yellows.push('Recup. post-reunión');
+            if (evalPositiveScale(wRec.satisfaction) === 'yellow') yellows.push('Satisfacción');
+            if (evalThreat(wRec.threat) === 'yellow') yellows.push('Sesgo de amenaza');
+          }
+          const dRecs = store.daily.filter(d => dateStrToISOWeek(d.date) === wk);
+          if (dRecs.length > 0) {
+            const avgLat = dRecs.reduce((s, r) => s + r.latency, 0) / dRecs.length;
+            const avgAwk = Math.round(dRecs.reduce((s, r) => s + r.awakenings, 0) / dRecs.length);
+            const avgRea = Math.round(dRecs.reduce((s, r) => s + r.reactivity, 0) / dRecs.length);
+            if (evalLatency(avgLat) === 'yellow') yellows.push('Latencia de sueño (prom. sem.)');
+            if (evalAwakenings(avgAwk) === 'yellow') yellows.push('Despertares (prom. sem.)');
+            if (evalReactivity(avgRea) === 'yellow') yellows.push('Reactividad (prom. sem.)');
+          }
+          return yellows;
+        }
+
+        let twoWeeksYellow = false;
+        let twoWeeksDetail = '';
+        if (sortedWeeks.length >= 2) {
+          const latestWk = sortedWeeks[0];
+          const prevWk = prevISOWeek(latestWk);
+          if (weekSet.has(prevWk)) {
+            const yCurr = yellowIndicatorsForWeek(latestWk);
+            const yPrev = yellowIndicatorsForWeek(prevWk);
+            if (yCurr.length >= 2 && yPrev.length >= 2) {
+              twoWeeksYellow = true;
+              twoWeeksDetail = `${prevWk} (${yPrev.join(', ')}) y ${latestWk} (${yCurr.join(', ')})`;
+            }
+          }
+        }
+
+        // Overall status
+        let overall = 'green';
+        if (redIndicators.length >= 1) {
+          overall = 'red';
+        } else if (twoWeeksYellow || yellowIndicators.length >= 1) {
+          overall = 'yellow';
+        }
+
+        return {
+          overall,
+          activeIndicators,
+          redIndicators,
+          yellowIndicators,
+          twoWeeksYellow,
+          twoWeeksDetail,
+          latestDaily,
+          latestWeekly,
+          latestMonthly
+        };
+      }
+
+      function renderDiagnostics() {
+        const diag = evaluateDiagnostics();
+
+        // Topbar global indicators
+        const dot = document.getElementById('global-dot');
+        dot.className = `brand-indicator ${diag.overall}`;
+
+        const pill = document.getElementById('global-status-pill');
+        pill.className = `status-pill ${diag.overall}`;
+        pill.textContent = statusEmojiLabel(diag.overall);
+
+        // Protocol Banner (always visible at top when triggered)
+        const banner = document.getElementById('protocol-banner');
+        const bTag = document.getElementById('protocol-banner-tag');
+        const bTitle = document.getElementById('protocol-banner-title');
+        const bDesc = document.getElementById('protocol-banner-desc');
+
+        if (diag.redIndicators.length >= 1) {
+          banner.className = 'protocol-banner visible red';
+          bTag.textContent = 'PROTOCOLO 72H';
+          bTitle.textContent = 'ALERTA ROJA: Activar Protocolo de Descompresión de 72 horas';
+          const list = diag.redIndicators.map(i => `${i.name} (${i.value})`).join(' · ');
+          bDesc.textContent = `Se detectó al menos 1 indicador en Rojo: ${list}. Reduce carga cognitiva no esencial, prioriza higiene de sueño estricta, contacto social de baja fricción y recuperación física durante las próximas 72 horas.`;
+        } else if (diag.twoWeeksYellow) {
+          banner.className = 'protocol-banner visible yellow';
+          bTag.textContent = 'ALERTA 2 SEMANAS';
+          bTitle.textContent = 'DERIVA SOSTENIDA (AMARILLO x2 SEMANAS): Intervención Preventiva';
+          bDesc.textContent = `Se acumularon ≥2 indicadores en Amarillo durante 2 semanas consecutivas (${diag.twoWeeksDetail}). Recomendación inmediata: exposición a luz solar matutina (15–30 min al despertar) y descarga somática intensa.`;
+        } else {
+          banner.className = 'protocol-banner';
+        }
+
+        // Dashboard Hero Card
+        const card = document.getElementById('diag-status-card');
+        card.className = `diag-status-card ${diag.overall}`;
+
+        const bigState = document.getElementById('diag-big-state');
+        bigState.className = `diag-big-state ${diag.overall}`;
+        bigState.textContent = statusEmojiLabel(diag.overall).toUpperCase();
+
+        const summaryEl = document.getElementById('diag-summary-text');
+        const protoBox = document.getElementById('diag-protocol-box');
+        const lastSync = document.getElementById('diag-last-sync');
+
+        if (diag.activeIndicators.length === 0) {
+          summaryEl.textContent = 'Aún no hay registros en la bitácora. Ingresa tu primer registro diario para activar el diagnóstico automático.';
+          protoBox.textContent = 'Protocolo activo: En espera de telemetría inicial.';
+          setBadge(lastSync, null, 'SIN DATOS');
+        } else {
+          const latestDate = diag.latestDaily ? diag.latestDaily.date : (diag.latestWeekly ? diag.latestWeekly.week : diag.latestMonthly.month);
+          setBadge(lastSync, diag.overall, `ÚLT. REGISTRO: ${latestDate}`);
+
+          if (diag.overall === 'red') {
+            summaryEl.textContent = `Indicadores críticos detectados (${diag.redIndicators.length} en Rojo, ${diag.yellowIndicators.length} en Amarillo). El sistema requiere descompresión inmediata.`;
+            protoBox.textContent = 'Protocolo activo: DESCOMPRESIÓN 72 HORAS (prioridad máxima).';
+          } else if (diag.twoWeeksYellow) {
+            summaryEl.textContent = `Tendencia amarilla sostenida durante 2 semanas seguidas. Se recomienda corregir la deriva antes de escalar a rojo.`;
+            protoBox.textContent = 'Protocolo activo: LUZ SOLAR MATUTINA + DESCARGA SOMÁTICA INTENSA.';
+          } else if (diag.overall === 'yellow') {
+            summaryEl.textContent = `Se detectan ${diag.yellowIndicators.length} indicador(es) en Amarillo (${diag.yellowIndicators.map(i => i.name).join(', ')}). Mantén vigilancia y refuerza contramedidas.`;
+            protoBox.textContent = 'Protocolo activo: VIGILANCIA PREVENTIVA (reforzar contramedidas diarias).';
+          } else {
+            summaryEl.textContent = `Todos los indicadores recientes (${diag.activeIndicators.length}) operan dentro de parámetros nominales.`;
+            protoBox.textContent = 'Protocolo activo: NOMINAL (continuar cadencia estándar).';
+          }
+        }
+
+        // KPI Grid
+        const kpiGrid = document.getElementById('diag-kpi-grid');
+        const cm30 = getLast30DaysDaily();
+        let cmPct = '—';
+        if (cm30.length > 0) {
+          const totalDone = cm30.reduce((acc, r) => acc + (r.cmWalk ? 1 : 0) + (r.cmTopic ? 1 : 0) + (r.cmReading ? 1 : 0), 0);
+          cmPct = `${Math.round((totalDone / (cm30.length * 3)) * 100)}%`;
+        }
+
+        const kpis = [
+          {
+            label: 'Latencia Sueño',
+            val: diag.latestDaily ? diag.latestDaily.latency : '—',
+            unit: diag.latestDaily ? 'min' : '',
+            st: diag.latestDaily ? evalLatency(diag.latestDaily.latency) : null
+          },
+          {
+            label: 'Despertares',
+            val: diag.latestDaily ? diag.latestDaily.awakenings : '—',
+            unit: diag.latestDaily ? 'ev' : '',
+            st: diag.latestDaily ? evalAwakenings(diag.latestDaily.awakenings) : null
+          },
+          {
+            label: 'Reactividad',
+            val: diag.latestDaily ? diag.latestDaily.reactivity : '—',
+            unit: diag.latestDaily ? '/5' : '',
+            st: diag.latestDaily ? evalReactivity(diag.latestDaily.reactivity) : null
+          },
+          {
+            label: 'Recup. Reunión',
+            val: diag.latestWeekly ? diag.latestWeekly.recovery : '—',
+            unit: diag.latestWeekly ? 'min' : '',
+            st: diag.latestWeekly ? evalRecovery(diag.latestWeekly.recovery) : null
+          },
+          {
+            label: 'Satisfacción',
+            val: diag.latestWeekly ? diag.latestWeekly.satisfaction : '—',
+            unit: diag.latestWeekly ? '/5' : '',
+            st: diag.latestWeekly ? evalPositiveScale(diag.latestWeekly.satisfaction) : null
+          },
+          {
+            label: 'Sesgo Amenaza',
+            val: diag.latestWeekly ? diag.latestWeekly.threat : '—',
+            unit: diag.latestWeekly ? 'ev' : '',
+            st: diag.latestWeekly ? evalThreat(diag.latestWeekly.threat) : null
+          },
+          {
+            label: 'Flex. / Fluidez',
+            val: diag.latestMonthly ? `${diag.latestMonthly.flexibility}/${diag.latestMonthly.fluency}` : '—',
+            unit: diag.latestMonthly ? 'mes' : '',
+            st: diag.latestMonthly ? computeMonthlyStatus(diag.latestMonthly) : null
+          },
+          {
+            label: 'Contramedidas 30d',
+            val: cmPct,
+            unit: cm30.length ? `${cm30.length}d` : '',
+            st: cmPct !== '—' ? (parseInt(cmPct, 10) >= 66 ? 'green' : parseInt(cmPct, 10) >= 34 ? 'yellow' : 'red') : null
+          }
+        ];
+
+        kpiGrid.innerHTML = kpis.map(k => `
+          <div class="kpi-card">
+            <div class="kpi-label">${escapeHtml(k.label)}</div>
+            <div class="kpi-value-row">
+              <div>
+                <span class="kpi-value">${escapeHtml(String(k.val))}</span>
+                <span class="kpi-unit">${escapeHtml(k.unit)}</span>
+              </div>
+              <span class="badge ${k.st || ''}">${k.st ? statusLabel(k.st) : '—'}</span>
+            </div>
+          </div>
+        `).join('');
+
+        renderCharts();
+      }
+
+      function getLast30DaysDaily() {
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - 30);
+        const cutoffStr = getLocalDateStr(cutoff);
+        return store.daily
+          .filter(r => r.date >= cutoffStr)
+          .slice()
+          .sort((a, b) => a.date.localeCompare(b.date));
+      }
+
+      function renderCharts() {
+        if (typeof window.Chart === 'undefined') return;
+
+        const daily30 = getLast30DaysDaily();
+        const labels = daily30.map(r => r.date.slice(5)); // MM-DD
+        const latencyData = daily30.map(r => r.latency);
+        const awakeningsData = daily30.map(r => r.awakenings);
+        const reactivityData = daily30.map(r => r.reactivity);
+        const cmData = daily30.map(r => (r.cmWalk ? 1 : 0) + (r.cmTopic ? 1 : 0) + (r.cmReading ? 1 : 0));
+
+        const commonOptions = {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#94a3b8',
+                font: { family: "'JetBrains Mono', monospace", size: 11 },
+                boxWidth: 12
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#64748b', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+              grid: { color: 'rgba(30, 41, 59, 0.5)' }
+            }
+          }
+        };
+
+        const ctx1 = document.getElementById('chart-daily').getContext('2d');
+        if (chartDaily) chartDaily.destroy();
+        chartDaily = new Chart(ctx1, {
+          type: 'line',
+          data: {
+            labels: labels.length ? labels : ['Sin datos'],
+            datasets: [
+              {
+                label: 'Latencia (min)',
+                data: labels.length ? latencyData : [0],
+                borderColor: '#38bdf8',
+                backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                tension: 0.25,
+                yAxisID: 'y',
+                fill: true,
+                pointRadius: 3
+              },
+              {
+                label: 'Reactividad (1–5)',
+                data: labels.length ? reactivityData : [0],
+                borderColor: '#f59e0b',
+                backgroundColor: 'transparent',
+                tension: 0.25,
+                yAxisID: 'y1',
+                pointRadius: 3
+              },
+              {
+                label: 'Despertares',
+                data: labels.length ? awakeningsData : [0],
+                borderColor: '#ef4444',
+                borderDash: [4, 3],
+                backgroundColor: 'transparent',
+                tension: 0.25,
+                yAxisID: 'y1',
+                pointRadius: 3
+              }
+            ]
+          },
+          options: {
+            ...commonOptions,
+            scales: {
+              ...commonOptions.scales,
+              y: {
+                type: 'linear',
+                position: 'left',
+                beginAtZero: true,
+                title: { display: true, text: 'Min', color: '#64748b', font: { size: 10 } },
+                ticks: { color: '#64748b', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                grid: { color: 'rgba(30, 41, 59, 0.5)' }
+              },
+              y1: {
+                type: 'linear',
+                position: 'right',
+                beginAtZero: true,
+                suggestedMax: 5,
+                title: { display: true, text: 'Índice', color: '#64748b', font: { size: 10 } },
+                ticks: { color: '#64748b', stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                grid: { drawOnChartArea: false }
+              }
+            }
+          }
+        });
+
+        const ctx2 = document.getElementById('chart-cm').getContext('2d');
+        if (chartCm) chartCm.destroy();
+        chartCm = new Chart(ctx2, {
+          type: 'bar',
+          data: {
+            labels: labels.length ? labels : ['Sin datos'],
+            datasets: [
+              {
+                label: 'Contramedidas cumplidas (0–3)',
+                data: labels.length ? cmData : [0],
+                backgroundColor: cmData.map(v => v >= 2 ? 'rgba(16, 185, 129, 0.65)' : v === 1 ? 'rgba(245, 158, 11, 0.65)' : 'rgba(239, 68, 68, 0.55)'),
+                borderColor: cmData.map(v => v >= 2 ? '#10b981' : v === 1 ? '#f59e0b' : '#ef4444'),
+                borderWidth: 1,
+                borderRadius: 3
+              }
+            ]
+          },
+          options: {
+            ...commonOptions,
+            scales: {
+              ...commonOptions.scales,
+              y: {
+                beginAtZero: true,
+                max: 3,
+                ticks: { color: '#64748b', stepSize: 1, font: { family: "'JetBrains Mono', monospace", size: 10 } },
+                grid: { color: 'rgba(30, 41, 59, 0.5)' }
+              }
+            }
+          }
+        });
+      }
+
+      // ---------- Tabular Log & Export ----------
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeCell(val) {
+        if (val === null || val === undefined) return '';
+        return String(val).replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      }
+
+      function getTabularData(type) {
+        sortStore();
+        if (type === 'daily') {
+          const headers = [
+            'Fecha',
+            'Latencia Sueño (min)',
+            'Despertares',
+            'Reactividad (1-5)',
+            'Estado Semáforo',
+            'Caminata Nocturna',
+            'Tema No Laboral',
+            'Salida Lectura',
+            'Contramedidas (0-3)',
+            'Notas'
+          ];
+          const rows = store.daily.map(r => {
+            const st = computeDailyStatus(r);
+            const totalCm = (r.cmWalk ? 1 : 0) + (r.cmTopic ? 1 : 0) + (r.cmReading ? 1 : 0);
+            return {
+              id: r.id,
+              status: st,
+              cells: [
+                r.date,
+                r.latency,
+                r.awakenings,
+                r.reactivity,
+                statusLabel(st),
+                r.cmWalk ? 'Sí' : 'No',
+                r.cmTopic ? 'Sí' : 'No',
+                r.cmReading ? 'Sí' : 'No',
+                totalCm,
+                sanitizeCell(r.note || '')
+              ]
+            };
+          });
+          return { headers, rows };
+        }
+
+        if (type === 'weekly') {
+          const headers = [
+            'Semana',
+            'Recup. Post-Reunión (min)',
+            'Satisfacción (1-5)',
+            'Sesgo Amenaza (conteo)',
+            'Estado Semáforo',
+            'Notas'
+          ];
+          const rows = store.weekly.map(r => {
+            const st = computeWeeklyStatus(r);
+            return {
+              id: r.id,
+              status: st,
+              cells: [
+                r.week,
+                r.recovery,
+                r.satisfaction,
+                r.threat,
+                statusLabel(st),
+                sanitizeCell(r.note || '')
+              ]
+            };
+          });
+          return { headers, rows };
+        }
+
+        // monthly
+        const headers = [
+          'Mes',
+          'Flexibilidad Cognitiva (1-5)',
+          'Fluidez Verbal (1-5)',
+          'Estado Semáforo',
+          'Notas'
+        ];
+        const rows = store.monthly.map(r => {
+          const st = computeMonthlyStatus(r);
+          return {
+            id: r.id,
+            status: st,
+            cells: [
+              r.month,
+              r.flexibility,
+              r.fluency,
+              statusLabel(st),
+              sanitizeCell(r.note || '')
+            ]
+          };
+        });
+        return { headers, rows };
+      }
+
+      function renderTable() {
+        document.getElementById('count-daily').textContent = store.daily.length;
+        document.getElementById('count-weekly').textContent = store.weekly.length;
+        document.getElementById('count-monthly').textContent = store.monthly.length;
+
+        document.querySelectorAll('.subtab-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.log === activeLogType);
+        });
+
+        const { headers, rows } = getTabularData(activeLogType);
+        const thead = document.getElementById('log-thead');
+        const tbody = document.getElementById('log-tbody');
+
+        thead.innerHTML = `<tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}<th>Acción</th></tr>`;
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr class="empty-row"><td colspan="${headers.length + 1}">Sin registros en la bitácora (${activeLogType === 'daily' ? 'Diario' : activeLogType === 'weekly' ? 'Semanal' : 'Mensual'}).</td></tr>`;
+          return;
+        }
+
+        const statusColIdx = headers.indexOf('Estado Semáforo');
+        const noteColIdx = headers.indexOf('Notas');
+
+        tbody.innerHTML = rows.map(row => {
+          const tds = row.cells.map((val, idx) => {
+            if (idx === statusColIdx) {
+              return `<td><span class="badge ${row.status}">${escapeHtml(val)}</span></td>`;
+            }
+            if (idx === noteColIdx) {
+              return `<td class="note-cell">${val ? escapeHtml(val) : '<span style="color:var(--text-muted)">—</span>'}</td>`;
+            }
+            if (val === 'Sí') {
+              return `<td class="yn-yes">Sí</td>`;
+            }
+            if (val === 'No') {
+              return `<td class="yn-no">No</td>`;
+            }
+            return `<td>${escapeHtml(val)}</td>`;
+          }).join('');
+
+          return `
+            <tr>
+              ${tds}
+              <td>
+                <button type="button" class="btn btn-danger-ghost" data-delete-type="${activeLogType}" data-delete-id="${escapeHtml(row.id)}" title="Eliminar fila">
+                  ✕
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      async function copyTableForExcel() {
+        const { headers, rows } = getTabularData(activeLogType);
+        const tsvLines = [
+          headers.map(sanitizeCell).join('\t'),
+          ...rows.map(r => r.cells.map(sanitizeCell).join('\t'))
+        ];
+        const tsv = tsvLines.join('\n');
+
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(tsv);
+          } else {
+            fallbackCopyText(tsv);
+          }
+          showToast('Tabla copiada al portapapeles — lista para pegar en Excel', 'success');
+        } catch (err) {
+          try {
+            fallbackCopyText(tsv);
+            showToast('Tabla copiada al portapapeles — lista para pegar en Excel', 'success');
+          } catch (e2) {
+            showToast('No se pudo copiar al portapapeles. Usa Descargar CSV.', 'error');
+          }
+        }
+      }
+
+      function fallbackCopyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+
+      function downloadCSV() {
+        const { headers, rows } = getTabularData(activeLogType);
+        const csvEscape = (v) => {
+          const clean = sanitizeCell(v);
+          if (/[",\n\r;]/.test(clean)) {
+            return `"${clean.replace(/"/g, '""')}"`;
+          }
+          return clean;
+        };
+
+        const lines = [
+          headers.map(csvEscape).join(','),
+          ...rows.map(r => r.cells.map(csvEscape).join(','))
+        ];
+
+        // UTF-8 BOM for proper Excel accent rendering
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `telemetria-${activeLogType}-${getLocalDateStr()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Archivo CSV (${activeLogType}) descargado.`, 'success');
+      }
+
+      // ---------- JSON Backup Export / Import ----------
+      function exportJSON() {
+        const payload = {
+          app: 'Telemetria de Mision: Protocolo de Aislamiento Controlado',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          data: store
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo-telemetria-${getLocalDateStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Respaldo JSON exportado correctamente.', 'success');
+      }
+
+      function importJSONFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            const data = parsed && parsed.data ? parsed.data : parsed;
+            if (!data || !Array.isArray(data.daily) || !Array.isArray(data.weekly) || !Array.isArray(data.monthly)) {
+              throw new Error('Formato JSON inválido');
+            }
+            store = {
+              daily: data.daily,
+              weekly: data.weekly,
+              monthly: data.monthly
+            };
+            sortStore();
+            saveStore();
+            renderAll();
+            showToast(`Respaldo importado (${store.daily.length} diarios, ${store.weekly.length} semanales, ${store.monthly.length} mensuales).`, 'success');
+          } catch (err) {
+            showToast('El archivo JSON no tiene un formato válido de telemetría.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ---------- Form Submissions ----------
+      function genId() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function handleDailySubmit(e) {
+        e.preventDefault();
+        const date = document.getElementById('d-date').value;
+        const latency = Number(document.getElementById('d-latency').value);
+        const awakenings = Number(document.getElementById('d-awakenings').value);
+        const reactivity = Number(document.getElementById('d-reactivity').value);
+
+        if (!date || isNaN(latency) || isNaN(awakenings) || !reactivity) {
+          showToast('Completa todas las métricas obligatorias (incluyendo Reactividad 1–5).', 'error');
+          return;
+        }
+
+        const record = {
+          id: genId(),
+          date,
+          latency,
+          awakenings,
+          reactivity,
+          cmWalk: document.getElementById('d-cm-walk').checked,
+          cmTopic: document.getElementById('d-cm-topic').checked,
+          cmReading: document.getElementById('d-cm-reading').checked,
+          note: sanitizeCell(document.getElementById('d-note').value).slice(0, 140)
+        };
+        record.status = computeDailyStatus(record);
+
+        const idx = store.daily.findIndex(r => r.date === date);
+        if (idx >= 0) {
+          record.id = store.daily[idx].id;
+          store.daily[idx] = record;
+        } else {
+          store.daily.push(record);
+        }
+
+        sortStore();
+        saveStore();
+        activeLogType = 'daily';
+        renderAll();
+
+        // Reset inputs except date
+        document.getElementById('d-latency').value = '';
+        document.getElementById('d-awakenings').value = '';
+        setScaleValue('d-reactivity', '');
+        document.getElementById('d-cm-walk').checked = false;
+        document.getElementById('d-cm-topic').checked = false;
+        document.getElementById('d-cm-reading').checked = false;
+        document.getElementById('d-note').value = '';
+        document.getElementById('d-note-count').textContent = '0 / 140';
+        updateFormPreviews();
+
+        showToast(`Registro diario (${date}) guardado — Semáforo: ${statusLabel(record.status)}.`, 'success');
+      }
+
+      function handleWeeklySubmit(e) {
+        e.preventDefault();
+        const week = document.getElementById('w-week').value;
+        const recovery = Number(document.getElementById('w-recovery').value);
+        const satisfaction = Number(document.getElementById('w-satisfaction').value);
+        const threat = Number(document.getElementById('w-threat').value);
+
+        if (!week || isNaN(recovery) || !satisfaction || isNaN(threat)) {
+          showToast('Completa todas las métricas semanales (incluyendo Satisfacción 1–5).', 'error');
+          return;
+        }
+
+        const record = {
+          id: genId(),
+          week,
+          recovery,
+          satisfaction,
+          threat,
+          note: sanitizeCell(document.getElementById('w-note').value).slice(0, 140)
+        };
+        record.status = computeWeeklyStatus(record);
+
+        const idx = store.weekly.findIndex(r => r.week === week);
+        if (idx >= 0) {
+          record.id = store.weekly[idx].id;
+          store.weekly[idx] = record;
+        } else {
+          store.weekly.push(record);
+        }
+
+        sortStore();
+        saveStore();
+        activeLogType = 'weekly';
+        renderAll();
+
+        document.getElementById('w-recovery').value = '';
+        setScaleValue('w-satisfaction', '');
+        document.getElementById('w-threat').value = '';
+        document.getElementById('w-note').value = '';
+        document.getElementById('w-note-count').textContent = '0 / 140';
+        updateFormPreviews();
+
+        showToast(`Registro semanal (${week}) guardado — Semáforo: ${statusLabel(record.status)}.`, 'success');
+      }
+
+      function handleMonthlySubmit(e) {
+        e.preventDefault();
+        const month = document.getElementById('m-month').value;
+        const flexibility = Number(document.getElementById('m-flexibility').value);
+        const fluency = Number(document.getElementById('m-fluency').value);
+
+        if (!month || !flexibility || !fluency) {
+          showToast('Selecciona mes, Flexibilidad cognitiva y Fluidez verbal (1–5).', 'error');
+          return;
+        }
+
+        const record = {
+          id: genId(),
+          month,
+          flexibility,
+          fluency,
+          note: sanitizeCell(document.getElementById('m-note').value).slice(0, 140)
+        };
+        record.status = computeMonthlyStatus(record);
+
+        const idx = store.monthly.findIndex(r => r.month === month);
+        if (idx >= 0) {
+          record.id = store.monthly[idx].id;
+          store.monthly[idx] = record;
+        } else {
+          store.monthly.push(record);
+        }
+
+        sortStore();
+        saveStore();
+        activeLogType = 'monthly';
+        renderAll();
+
+        setScaleValue('m-flexibility', '');
+        setScaleValue('m-fluency', '');
+        document.getElementById('m-note').value = '';
+        document.getElementById('m-note-count').textContent = '0 / 140';
+        updateFormPreviews();
+
+        showToast(`Registro mensual (${month}) guardado — Semáforo: ${statusLabel(record.status)}.`, 'success');
+      }
+
+      // ---------- Tabs & Events ----------
+      function switchTab(tab) {
+        activeTab = tab;
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isAct = btn.dataset.tab === tab;
+          btn.classList.toggle('active', isAct);
+          btn.setAttribute('aria-selected', String(isAct));
+        });
+        document.querySelectorAll('.panel').forEach(p => {
+          p.classList.toggle('active', p.id === `panel-${tab}`);
+        });
+
+        if (tab === 'daily' || tab === 'weekly' || tab === 'monthly') {
+          activeLogType = tab;
+          renderTable();
+        }
+        if (tab === 'dashboard') {
+          renderDiagnostics();
+        }
+      }
+
+      function renderAll() {
+        renderTable();
+        renderDiagnostics();
+        checkExistingPeriodBadges();
+      }
+
+      function bindEvents() {
+        // Main tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Log subtabs
+        document.querySelectorAll('.subtab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeLogType = btn.dataset.log;
+            renderTable();
+          });
+        });
+
+        // Form live listeners
+        ['d-date', 'd-latency', 'd-awakenings', 'w-week', 'w-recovery', 'w-threat', 'm-month'].forEach(id => {
+          document.getElementById(id).addEventListener('input', updateFormPreviews);
+        });
+        ['d-cm-walk', 'd-cm-topic', 'd-cm-reading'].forEach(id => {
+          document.getElementById(id).addEventListener('change', updateFormPreviews);
+        });
+
+        // Note counters
+        [['d-note', 'd-note-count'], ['w-note', 'w-note-count'], ['m-note', 'm-note-count']].forEach(([inp, cnt]) => {
+          document.getElementById(inp).addEventListener('input', (e) => {
+            document.getElementById(cnt).textContent = `${e.target.value.length} / 140`;
+          });
+        });
+
+        // Form submits
+        document.getElementById('form-daily').addEventListener('submit', handleDailySubmit);
+        document.getElementById('form-weekly').addEventListener('submit', handleWeeklySubmit);
+        document.getElementById('form-monthly').addEventListener('submit', handleMonthlySubmit);
+
+        // Delete row delegation
+        document.getElementById('log-tbody').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-delete-id]');
+          if (!btn) return;
+          const type = btn.dataset.deleteType;
+          const id = btn.dataset.deleteId;
+          if (!confirm('¿Eliminar este registro de la bitácora?')) return;
+          store[type] = store[type].filter(r => r.id !== id);
+          saveStore();
+          renderAll();
+          showToast('Registro eliminado.', 'success');
+        });
+
+        // Excel TSV & CSV
+        document.getElementById('btn-copy-excel').addEventListener('click', copyTableForExcel);
+        document.getElementById('btn-download-csv').addEventListener('click', downloadCSV);
+
+        // JSON Backup
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-import-json').addEventListener('click', () => {
+          document.getElementById('import-file-input').click();
+        });
+        document.getElementById('import-file-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          importJSONFile(file);
+          e.target.value = '';
+        });
+      }
+
+      // ---------- Init ----------
+      function init() {
+        loadStore();
+        sortStore();
+
+        // Set default dates
+        document.getElementById('d-date').value = getLocalDateStr();
+        document.getElementById('w-week').value = getISOWeekStr();
+        document.getElementById('m-month').value = getLocalMonthStr();
+
+        initScaleGroups();
+        bindEvents();
+        updateFormPreviews();
+        renderAll();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+
+      // Ensure charts render once Chart.js defer script finishes loading
+      window.addEventListener('load', () => {
+        renderCharts();
+      });
+    })();
+  </script>
+</body>
+</html>
